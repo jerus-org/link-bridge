@@ -15,7 +15,7 @@
 - No database or external services - generates static HTML files for redirects
 
 ## Code Style
-- **Dependencies**: `base62`, `chrono`, `thiserror` - check imports before adding new ones
+- **Dependencies**: `base62`, `thiserror` - check imports before adding new ones
 - **Error handling**: Use `thiserror` for custom errors, return `Result<T, RedirectorError>`
 - **Naming**: Snake_case for variables/functions, PascalCase for types/structs
 - **Documentation**: Required for public APIs with `///` doc comments
