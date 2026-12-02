@@ -33,10 +33,9 @@ use std::ffi::OsString;
 use std::fs::File;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 use std::{fmt, fs};
 use thiserror::Error;
-
-use chrono::Utc;
 
 use crate::redirector::url_path::UrlPath;
 
@@ -177,10 +176,10 @@ impl Redirector {
     ///
     /// An `OsString` containing the generated file name with `.html` extension.
     fn generate_short_file_name(long_path: &UrlPath) -> OsString {
-        let name = base62::encode(
-            Utc::now().timestamp_millis() as u64
-                + long_path.encode_utf16().iter().sum::<u16>() as u64,
-        );
+        let millis = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |elapsed| elapsed.as_millis() as u64);
+        let name = base62::encode(millis + long_path.encode_utf16().iter().sum::<u16>() as u64);
         OsString::from(format!("{name}.html"))
     }
 
@@ -455,10 +454,7 @@ mod tests {
 
     #[test]
     fn test_write_redirect_with_valid_path() {
-        let test_dir = format!(
-            "test_write_redirect_with_valid_path_{}",
-            Utc::now().timestamp_nanos_opt().unwrap_or(0)
-        );
+        let test_dir = format!("test_write_redirect_with_valid_path_{}", unique_nanos());
         let mut redirector = Redirector::new("some/path").unwrap();
         redirector.set_path(&test_dir);
 
@@ -473,10 +469,7 @@ mod tests {
 
     #[test]
     fn test_write_redirect_success() {
-        let test_dir = format!(
-            "test_write_redirect_success_{}",
-            Utc::now().timestamp_nanos_opt().unwrap_or(0)
-        );
+        let test_dir = format!("test_write_redirect_success_{}", unique_nanos());
         let mut redirector = Redirector::new("some/path").unwrap();
         redirector.set_path(&test_dir);
 
@@ -500,10 +493,7 @@ mod tests {
 
     #[test]
     fn test_write_redirect_creates_directory() {
-        let test_dir = format!(
-            "test_write_redirect_creates_directory_{}",
-            Utc::now().timestamp_nanos_opt().unwrap_or(0)
-        );
+        let test_dir = format!("test_write_redirect_creates_directory_{}", unique_nanos());
         let subdir_path = format!("{test_dir}/subdir");
         let mut redirector = Redirector::new("some/path").unwrap();
         redirector.set_path(&subdir_path);
@@ -548,7 +538,7 @@ mod tests {
     fn test_write_redirect_returns_correct_path() {
         let test_dir = format!(
             "test_write_redirect_returns_correct_path_{}",
-            Utc::now().timestamp_nanos_opt().unwrap_or(0)
+            unique_nanos()
         );
         let mut redirector = Redirector::new("some/path").unwrap();
         redirector.set_path(&test_dir);
@@ -570,7 +560,7 @@ mod tests {
     fn test_write_redirect_registry_functionality() {
         let test_dir = format!(
             "test_write_redirect_registry_functionality_{}",
-            Utc::now().timestamp_nanos_opt().unwrap_or(0)
+            unique_nanos()
         );
         let mut redirector1 = Redirector::new("some/path").unwrap();
         redirector1.set_path(&test_dir);
@@ -603,7 +593,7 @@ mod tests {
     fn test_write_redirect_different_paths_different_files() {
         let test_dir = format!(
             "test_write_redirect_different_paths_different_files_{}",
-            Utc::now().timestamp_nanos_opt().unwrap_or(0)
+            unique_nanos()
         );
         let mut redirector1 = Redirector::new("some/path").unwrap();
         redirector1.set_path(&test_dir);
@@ -650,6 +640,43 @@ mod tests {
 
         // Different paths should generate different short links
         assert_ne!(redirector1.short_file_name, redirector2.short_file_name);
+    }
+
+    /// Nanoseconds since the Unix epoch, to give each test its own directory.
+    fn unique_nanos() -> u128 {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |elapsed| elapsed.as_nanos())
+    }
+
+    fn epoch_millis() -> u64 {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("clock after epoch")
+            .as_millis() as u64
+    }
+
+    #[test]
+    fn test_short_file_name_is_epoch_millis_plus_path_sum() {
+        // The stem is base62(epoch milliseconds + sum of the path's UTF-16
+        // code units); the clock is read between two independent readings.
+        for path in ["some/path", "api/v1", "docs/getting-started"] {
+            let before = epoch_millis();
+            let redirector = Redirector::new(path).unwrap();
+            let after = epoch_millis();
+
+            let path_sum = u64::from(redirector.long_path.encode_utf16().iter().sum::<u16>());
+            let name = redirector.short_file_name.to_string_lossy().into_owned();
+            let stem = name.strip_suffix(".html").expect("has .html extension");
+            let decoded = base62::decode(stem).expect("base62 stem");
+
+            assert!(
+                decoded >= u128::from(before + path_sum) && decoded <= u128::from(after + path_sum),
+                "{path}: {decoded} not in [{}, {}]",
+                before + path_sum,
+                after + path_sum
+            );
+        }
     }
 
     #[test]
