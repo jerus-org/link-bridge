@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- refactor-use std::time instead of chrono(pr [#69])
+
 ### Fixed
 
 - deps: lock file maintenance(pr [#64])
@@ -203,6 +207,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#64]: https://github.com/jerus-org/link-bridge/pull/64
 [#65]: https://github.com/jerus-org/link-bridge/pull/65
 [#66]: https://github.com/jerus-org/link-bridge/pull/66
+[#69]: https://github.com/jerus-org/link-bridge/pull/69
 [Unreleased]: https://github.com/jerus-org/link-bridge/compare/v0.3.4...HEAD
 [0.3.4]: https://github.com/jerus-org/link-bridge/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/jerus-org/link-bridge/compare/v0.3.2...v0.3.3
