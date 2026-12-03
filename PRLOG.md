@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - deps: lock file maintenance(pr [#65])
 - deps: lock file maintenance(pr [#66])
 - deps: update dependency toolkit to v8.1.1(pr [#71])
+- deps: update rust crate regex to 1.13.2(pr [#70])
 
 ## [0.3.4] - 2026-10-26
 
@@ -210,6 +211,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#66]: https://github.com/jerus-org/link-bridge/pull/66
 [#69]: https://github.com/jerus-org/link-bridge/pull/69
 [#71]: https://github.com/jerus-org/link-bridge/pull/71
+[#70]: https://github.com/jerus-org/link-bridge/pull/70
 [Unreleased]: https://github.com/jerus-org/link-bridge/compare/v0.3.4...HEAD
 [0.3.4]: https://github.com/jerus-org/link-bridge/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/jerus-org/link-bridge/compare/v0.3.2...v0.3.3
