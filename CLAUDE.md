@@ -45,6 +45,9 @@ crates/link-bridge/
 
 - `deny.toml` (workspace root) is the single source of truth for advisory
   ignores and license policy.
+- `pcu.toml` holds the `verify-signatures` policy. It is read from `main`, never
+  from the branch under review. Only GitHub App bot addresses go in its allow
+  list; people are trusted by being collaborators with write access.
 - `PRLOG.md` and the crate's `CHANGELOG.md` are generated from the Conventional
   Commit titles: do not edit them.
 
@@ -79,4 +82,4 @@ CircleCI, 3-file model (`.circleci/{config.yml,release.yml,update_prlog.yml}`)
 on `jerus-org/circleci-toolkit` (version pinned in those files, bumped by
 Renovate). Release calculates versions before an approval gate, then
 `toolkit/release_crate` and `toolkit/release_prlog`. A pull request runs
-`verify_commit_signatures`.
+`verify_commit_signatures`, which reads `pcu.toml` from `main`.
