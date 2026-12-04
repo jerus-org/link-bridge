@@ -712,7 +712,12 @@ mod tests {
             let redirector = Redirector::new(path).unwrap();
             let after = epoch_millis();
 
-            let path_sum = u64::from(redirector.long_path.encode_utf16().iter().sum::<u16>());
+            let path_sum: u64 = redirector
+                .long_path
+                .encode_utf16()
+                .iter()
+                .map(|&unit| u64::from(unit))
+                .sum();
             let name = redirector.short_file_name.to_string_lossy().into_owned();
             let stem = name.strip_suffix(".html").expect("has .html extension");
             let decoded = base62::decode(stem).expect("base62 stem") & u128::from(u64::MAX);
