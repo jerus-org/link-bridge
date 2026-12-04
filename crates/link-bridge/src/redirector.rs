@@ -33,9 +33,13 @@ use std::ffi::OsString;
 use std::fs::File;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 use std::{fmt, fs};
 use thiserror::Error;
+
+/// Process-wide counter that keeps names unique within a single millisecond.
+static NAME_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 use crate::redirector::url_path::UrlPath;
 
@@ -168,9 +172,13 @@ impl Redirector {
     ///
     /// 1. Get current timestamp in milliseconds
     /// 2. Sum all UTF-16 code units from the URL path
-    /// 3. Add timestamp and UTF-16 sum together
+    /// 3. Add timestamp, UTF-16 sum (as `u64`, so long paths cannot overflow) and a
+    ///    process-wide atomic counter together
     /// 4. Encode the result using base62 (0-9, A-Z, a-z)
     /// 5. Append ".html" extension
+    ///
+    /// Names are unique within a process. Separate processes could still collide
+    /// if they start in the same millisecond with the same path.
     ///
     /// # Returns
     ///
@@ -179,7 +187,13 @@ impl Redirector {
         let millis = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |elapsed| elapsed.as_millis() as u64);
-        let name = base62::encode(millis + long_path.encode_utf16().iter().sum::<u16>() as u64);
+        let path_sum: u64 = long_path
+            .encode_utf16()
+            .iter()
+            .map(|&unit| u64::from(unit))
+            .sum();
+        let seq = NAME_COUNTER.fetch_add(1, Ordering::Relaxed);
+        let name = base62::encode(millis.wrapping_add(path_sum).wrapping_add(seq));
         OsString::from(format!("{name}.html"))
     }
 
@@ -393,8 +407,6 @@ impl fmt::Display for Redirector {
 mod tests {
     use super::*;
     use std::fs;
-    use std::thread;
-    use std::time::Duration;
 
     #[test]
     fn test_new_redirector() {
@@ -412,10 +424,27 @@ mod tests {
     #[test]
     fn test_generate_short_link_unique() {
         let redirector1 = Redirector::new("/some/path").unwrap();
-        thread::sleep(Duration::from_millis(1));
         let redirector2 = Redirector::new("/some/path").unwrap();
 
         assert_ne!(redirector1.short_file_name, redirector2.short_file_name);
+    }
+
+    #[test]
+    fn test_short_file_names_unique_in_tight_loop() {
+        let names: std::collections::HashSet<_> = (0..1000)
+            .map(|_| Redirector::new("docs/intro").unwrap().short_file_name)
+            .collect();
+        assert_eq!(names.len(), 1000);
+    }
+
+    #[test]
+    fn test_long_path_does_not_overflow() {
+        let long = "a".repeat(800);
+        let redirector = Redirector::new(&long).unwrap();
+        assert!(redirector
+            .short_file_name
+            .to_string_lossy()
+            .ends_with(".html"));
     }
 
     #[test]
@@ -659,11 +688,12 @@ mod tests {
     #[test]
     fn test_short_file_name_is_epoch_millis_plus_path_sum() {
         // The stem is base62(epoch milliseconds + sum of the path's UTF-16
-        // code units); the clock is read between two independent readings.
+        // code units + a process-wide sequence number); the clock is read between two independent readings.
         for path in ["some/path", "api/v1", "docs/getting-started"] {
             let before = epoch_millis();
             let redirector = Redirector::new(path).unwrap();
             let after = epoch_millis();
+            let max_seq = NAME_COUNTER.load(Ordering::Relaxed);
 
             let path_sum = u64::from(redirector.long_path.encode_utf16().iter().sum::<u16>());
             let name = redirector.short_file_name.to_string_lossy().into_owned();
@@ -671,7 +701,8 @@ mod tests {
             let decoded = base62::decode(stem).expect("base62 stem");
 
             assert!(
-                decoded >= u128::from(before + path_sum) && decoded <= u128::from(after + path_sum),
+                decoded >= u128::from(before + path_sum)
+                    && decoded <= u128::from(after + path_sum + max_seq),
                 "{path}: {decoded} not in [{}, {}]",
                 before + path_sum,
                 after + path_sum
