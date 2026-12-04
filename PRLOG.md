@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - unique short file names and no u16 overflow(pr [#75])
+- config: migrate Renovate config(pr [#76])
 
 ## [0.3.5] - 2026-12-04
 
@@ -225,6 +226,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#74]: https://github.com/jerus-org/link-bridge/pull/74
 [#72]: https://github.com/jerus-org/link-bridge/pull/72
 [#75]: https://github.com/jerus-org/link-bridge/pull/75
+[#76]: https://github.com/jerus-org/link-bridge/pull/76
 [Unreleased]: https://github.com/jerus-org/link-bridge/compare/v0.3.5...HEAD
 [0.3.5]: https://github.com/jerus-org/link-bridge/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/jerus-org/link-bridge/compare/v0.3.3...v0.3.4
