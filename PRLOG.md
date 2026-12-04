@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - refactor-use std::time instead of chrono(pr [#69])
 - docs-add CLAUDE.md for agent sessions(pr [#73])
+- chore-add verify-signatures policy(pr [#74])
 
 ### Fixed
 
@@ -214,6 +215,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#71]: https://github.com/jerus-org/link-bridge/pull/71
 [#70]: https://github.com/jerus-org/link-bridge/pull/70
 [#73]: https://github.com/jerus-org/link-bridge/pull/73
+[#74]: https://github.com/jerus-org/link-bridge/pull/74
 [Unreleased]: https://github.com/jerus-org/link-bridge/compare/v0.3.4...HEAD
 [0.3.4]: https://github.com/jerus-org/link-bridge/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/jerus-org/link-bridge/compare/v0.3.2...v0.3.3
