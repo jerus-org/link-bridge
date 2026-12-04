@@ -30,7 +30,7 @@ mod url_path;
 
 use std::collections::HashMap;
 use std::ffi::OsString;
-use std::fs::File;
+use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -342,13 +342,28 @@ impl Redirector {
             )?)?;
         }
 
-        let file_path = self.path.join(&self.short_file_name);
+        let mut file_path = self.path.join(&self.short_file_name);
 
         if let Some(existing_path) = registry.get(&self.long_path.to_string()) {
             // A link already exists for this path, return the existing file path
             Ok(existing_path.clone())
         } else {
-            let mut file = File::create(&file_path)?;
+            // Never overwrite an existing redirect: pick a new name on collision.
+            let mut file = loop {
+                match OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(&file_path)
+                {
+                    Ok(file) => break file,
+                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                        file_path = self
+                            .path
+                            .join(Redirector::generate_short_file_name(&self.long_path));
+                    }
+                    Err(e) => return Err(e.into()),
+                }
+            };
 
             file.write_all(self.to_string().as_bytes())?;
             file.sync_all()?;
