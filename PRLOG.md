@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- chore-turn on the verify-signatures hard stop(pr [#77])
+
 ### Fixed
 
 - unique short file names and no u16 overflow(pr [#75])
@@ -227,6 +231,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#72]: https://github.com/jerus-org/link-bridge/pull/72
 [#75]: https://github.com/jerus-org/link-bridge/pull/75
 [#76]: https://github.com/jerus-org/link-bridge/pull/76
+[#77]: https://github.com/jerus-org/link-bridge/pull/77
 [Unreleased]: https://github.com/jerus-org/link-bridge/compare/v0.3.5...HEAD
 [0.3.5]: https://github.com/jerus-org/link-bridge/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/jerus-org/link-bridge/compare/v0.3.3...v0.3.4
