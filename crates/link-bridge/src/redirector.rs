@@ -172,8 +172,8 @@ impl Redirector {
     ///
     /// 1. Get current timestamp in milliseconds
     /// 2. Sum all UTF-16 code units from the URL path
-    /// 3. Add timestamp, UTF-16 sum (as `u64`, so long paths cannot overflow) and a
-    ///    process-wide atomic counter together
+    /// 3. Add timestamp and UTF-16 sum (as `u64`, so long paths cannot overflow), then
+    ///    place a process-wide atomic counter in the high 64 bits
     /// 4. Encode the result using base62 (0-9, A-Z, a-z)
     /// 5. Append ".html" extension
     ///
@@ -193,7 +193,10 @@ impl Redirector {
             .map(|&unit| u64::from(unit))
             .sum();
         let seq = NAME_COUNTER.fetch_add(1, Ordering::Relaxed);
-        let name = base62::encode(millis.wrapping_add(path_sum).wrapping_add(seq));
+        // Keep the counter in the high bits so it cannot cancel out differences in
+        // the timestamp/path sum: every call in a process gets a distinct value.
+        let name =
+            base62::encode((u128::from(seq) << 64) | u128::from(millis.wrapping_add(path_sum)));
         OsString::from(format!("{name}.html"))
     }
 
@@ -688,21 +691,19 @@ mod tests {
     #[test]
     fn test_short_file_name_is_epoch_millis_plus_path_sum() {
         // The stem is base62(epoch milliseconds + sum of the path's UTF-16
-        // code units + a process-wide sequence number); the clock is read between two independent readings.
+        // code units), kept in the low 64 bits next to a sequence number; the clock is read between two independent readings.
         for path in ["some/path", "api/v1", "docs/getting-started"] {
             let before = epoch_millis();
             let redirector = Redirector::new(path).unwrap();
             let after = epoch_millis();
-            let max_seq = NAME_COUNTER.load(Ordering::Relaxed);
 
             let path_sum = u64::from(redirector.long_path.encode_utf16().iter().sum::<u16>());
             let name = redirector.short_file_name.to_string_lossy().into_owned();
             let stem = name.strip_suffix(".html").expect("has .html extension");
-            let decoded = base62::decode(stem).expect("base62 stem");
+            let decoded = base62::decode(stem).expect("base62 stem") & u128::from(u64::MAX);
 
             assert!(
-                decoded >= u128::from(before + path_sum)
-                    && decoded <= u128::from(after + path_sum + max_seq),
+                decoded >= u128::from(before + path_sum) && decoded <= u128::from(after + path_sum),
                 "{path}: {decoded} not in [{}, {}]",
                 before + path_sum,
                 after + path_sum
