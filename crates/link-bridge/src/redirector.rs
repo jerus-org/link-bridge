@@ -457,12 +457,26 @@ mod tests {
 
     #[test]
     fn test_long_path_does_not_overflow() {
-        let long = "a".repeat(800);
-        let redirector = Redirector::new(&long).unwrap();
-        assert!(redirector
-            .short_file_name
-            .to_string_lossy()
-            .ends_with(".html"));
+        // 800 ASCII letters sum to well over u16::MAX, so a wrapped or truncated
+        // sum would fall outside the expected range.
+        for (ch, unit) in [('a', 97u64), ('b', 98u64)] {
+            let before = epoch_millis();
+            let redirector = Redirector::new(ch.to_string().repeat(800)).unwrap();
+            let after = epoch_millis();
+
+            let name = redirector.short_file_name.to_string_lossy().into_owned();
+            let stem = name.strip_suffix(".html").expect("has .html extension");
+            let value = base62::decode(stem).expect("base62 stem") & u128::from(u64::MAX);
+
+            let path_sum = 800 * unit;
+            assert!(path_sum > u64::from(u16::MAX));
+            assert!(
+                value >= u128::from(before + path_sum) && value <= u128::from(after + path_sum),
+                "{ch}: {value} not in [{}, {}]",
+                before + path_sum,
+                after + path_sum
+            );
+        }
     }
 
     #[test]
@@ -706,7 +720,8 @@ mod tests {
     #[test]
     fn test_short_file_name_is_epoch_millis_plus_path_sum() {
         // The stem is base62(epoch milliseconds + sum of the path's UTF-16
-        // code units), kept in the low 64 bits next to a sequence number; the clock is read between two independent readings.
+        // code units), kept in the low 64 bits next to a sequence number; the
+        // clock is read between two independent readings.
         for path in ["some/path", "api/v1", "docs/getting-started"] {
             let before = epoch_millis();
             let redirector = Redirector::new(path).unwrap();
