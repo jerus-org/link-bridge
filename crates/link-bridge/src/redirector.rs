@@ -30,14 +30,18 @@ mod url_path;
 
 use std::collections::HashMap;
 use std::ffi::OsString;
-use std::fs::File;
+use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 use std::{fmt, fs};
 use thiserror::Error;
 
 use crate::redirector::url_path::UrlPath;
+
+/// Process-wide counter that keeps names unique within a single millisecond.
+static NAME_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// Errors that can occur during redirect operations.
 #[derive(Debug, Error)]
@@ -168,9 +172,13 @@ impl Redirector {
     ///
     /// 1. Get current timestamp in milliseconds
     /// 2. Sum all UTF-16 code units from the URL path
-    /// 3. Add timestamp and UTF-16 sum together
+    /// 3. Add timestamp and UTF-16 sum (as `u64`, so long paths cannot overflow), then
+    ///    place a process-wide atomic counter in the high 64 bits
     /// 4. Encode the result using base62 (0-9, A-Z, a-z)
     /// 5. Append ".html" extension
+    ///
+    /// Names are unique within a process. Separate processes could still collide
+    /// if they start in the same millisecond with the same path.
     ///
     /// # Returns
     ///
@@ -179,7 +187,16 @@ impl Redirector {
         let millis = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |elapsed| elapsed.as_millis() as u64);
-        let name = base62::encode(millis + long_path.encode_utf16().iter().sum::<u16>() as u64);
+        let path_sum: u64 = long_path
+            .encode_utf16()
+            .iter()
+            .map(|&unit| u64::from(unit))
+            .sum();
+        let seq = NAME_COUNTER.fetch_add(1, Ordering::Relaxed);
+        // Keep the counter in the high bits so it cannot cancel out differences in
+        // the timestamp/path sum: every call in a process gets a distinct value.
+        let name =
+            base62::encode((u128::from(seq) << 64) | u128::from(millis.wrapping_add(path_sum)));
         OsString::from(format!("{name}.html"))
     }
 
@@ -325,13 +342,28 @@ impl Redirector {
             )?)?;
         }
 
-        let file_path = self.path.join(&self.short_file_name);
+        let mut file_path = self.path.join(&self.short_file_name);
 
         if let Some(existing_path) = registry.get(&self.long_path.to_string()) {
             // A link already exists for this path, return the existing file path
             Ok(existing_path.clone())
         } else {
-            let mut file = File::create(&file_path)?;
+            // Never overwrite an existing redirect: pick a new name on collision.
+            let mut file = loop {
+                match OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(&file_path)
+                {
+                    Ok(file) => break file,
+                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                        file_path = self
+                            .path
+                            .join(Redirector::generate_short_file_name(&self.long_path));
+                    }
+                    Err(e) => return Err(e.into()),
+                }
+            };
 
             file.write_all(self.to_string().as_bytes())?;
             file.sync_all()?;
@@ -393,8 +425,6 @@ impl fmt::Display for Redirector {
 mod tests {
     use super::*;
     use std::fs;
-    use std::thread;
-    use std::time::Duration;
 
     #[test]
     fn test_new_redirector() {
@@ -412,10 +442,48 @@ mod tests {
     #[test]
     fn test_generate_short_link_unique() {
         let redirector1 = Redirector::new("/some/path").unwrap();
-        thread::sleep(Duration::from_millis(1));
         let redirector2 = Redirector::new("/some/path").unwrap();
 
         assert_ne!(redirector1.short_file_name, redirector2.short_file_name);
+    }
+
+    #[test]
+    fn test_short_file_names_unique_in_tight_loop() {
+        let names: std::collections::HashSet<_> = (0..1000)
+            .map(|_| Redirector::new("docs/intro").unwrap().short_file_name)
+            .collect();
+        assert_eq!(names.len(), 1000);
+    }
+
+    #[test]
+    fn test_long_path_does_not_overflow() {
+        // 800 ASCII letters sum to well over u16::MAX, so a wrapped or truncated
+        // sum would fall outside the expected range.
+        for (ch, unit) in [('a', 97u64), ('b', 98u64)] {
+            let before = epoch_millis();
+            let redirector = Redirector::new(ch.to_string().repeat(800)).unwrap();
+            let after = epoch_millis();
+
+            let name = redirector.short_file_name.to_string_lossy().into_owned();
+            let stem = name.strip_suffix(".html").expect("has .html extension");
+            let value = base62::decode(stem).expect("base62 stem") & u128::from(u64::MAX);
+
+            // UrlPath normalizes the input, so sum the stored path's code units.
+            let path_sum: u64 = redirector
+                .long_path
+                .encode_utf16()
+                .iter()
+                .map(|&u| u64::from(u))
+                .sum();
+            assert!(path_sum >= 800 * unit);
+            assert!(path_sum > u64::from(u16::MAX));
+            assert!(
+                value >= u128::from(before + path_sum) && value <= u128::from(after + path_sum),
+                "{ch}: {value} not in [{}, {}]",
+                before + path_sum,
+                after + path_sum
+            );
+        }
     }
 
     #[test]
@@ -659,16 +727,22 @@ mod tests {
     #[test]
     fn test_short_file_name_is_epoch_millis_plus_path_sum() {
         // The stem is base62(epoch milliseconds + sum of the path's UTF-16
-        // code units); the clock is read between two independent readings.
+        // code units), kept in the low 64 bits next to a sequence number; the
+        // clock is read between two independent readings.
         for path in ["some/path", "api/v1", "docs/getting-started"] {
             let before = epoch_millis();
             let redirector = Redirector::new(path).unwrap();
             let after = epoch_millis();
 
-            let path_sum = u64::from(redirector.long_path.encode_utf16().iter().sum::<u16>());
+            let path_sum: u64 = redirector
+                .long_path
+                .encode_utf16()
+                .iter()
+                .map(|&unit| u64::from(unit))
+                .sum();
             let name = redirector.short_file_name.to_string_lossy().into_owned();
             let stem = name.strip_suffix(".html").expect("has .html extension");
-            let decoded = base62::decode(stem).expect("base62 stem");
+            let decoded = base62::decode(stem).expect("base62 stem") & u128::from(u64::MAX);
 
             assert!(
                 decoded >= u128::from(before + path_sum) && decoded <= u128::from(after + path_sum),
