@@ -468,7 +468,14 @@ mod tests {
             let stem = name.strip_suffix(".html").expect("has .html extension");
             let value = base62::decode(stem).expect("base62 stem") & u128::from(u64::MAX);
 
-            let path_sum = 800 * unit;
+            // UrlPath normalizes the input, so sum the stored path's code units.
+            let path_sum: u64 = redirector
+                .long_path
+                .encode_utf16()
+                .iter()
+                .map(|&u| u64::from(u))
+                .sum();
+            assert!(path_sum >= 800 * unit);
             assert!(path_sum > u64::from(u16::MAX));
             assert!(
                 value >= u128::from(before + path_sum) && value <= u128::from(after + path_sum),
