@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- unique short file names and no u16 overflow(pr [#75])
+
 ## [0.3.5] - 2026-12-04
 
 ### Changed
@@ -218,6 +224,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#73]: https://github.com/jerus-org/link-bridge/pull/73
 [#74]: https://github.com/jerus-org/link-bridge/pull/74
 [#72]: https://github.com/jerus-org/link-bridge/pull/72
+[#75]: https://github.com/jerus-org/link-bridge/pull/75
+[Unreleased]: https://github.com/jerus-org/link-bridge/compare/v0.3.5...HEAD
 [0.3.5]: https://github.com/jerus-org/link-bridge/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/jerus-org/link-bridge/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/jerus-org/link-bridge/compare/v0.3.2...v0.3.3
