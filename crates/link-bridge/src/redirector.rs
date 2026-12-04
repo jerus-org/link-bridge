@@ -38,10 +38,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use std::{fmt, fs};
 use thiserror::Error;
 
+use crate::redirector::url_path::UrlPath;
+
 /// Process-wide counter that keeps names unique within a single millisecond.
 static NAME_COUNTER: AtomicU64 = AtomicU64::new(0);
-
-use crate::redirector::url_path::UrlPath;
 
 /// Errors that can occur during redirect operations.
 #[derive(Debug, Error)]
