@@ -24,7 +24,7 @@
 //!
 //! ```toml
 //! [dependencies]
-//! link-bridge = "0.2.9"
+//! link-bridge = "0.2.10"
 //! ```
 //!
 //! ## Basic Usage
