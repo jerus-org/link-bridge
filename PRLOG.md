@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- deps: update rust crate serde_json to v1.0.157 [security](pr [#78])
+
 ## [0.3.6] - 2026-12-05
 
 ### Changed
@@ -232,6 +238,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#75]: https://github.com/jerus-org/link-bridge/pull/75
 [#76]: https://github.com/jerus-org/link-bridge/pull/76
 [#77]: https://github.com/jerus-org/link-bridge/pull/77
+[#78]: https://github.com/jerus-org/link-bridge/pull/78
+[Unreleased]: https://github.com/jerus-org/link-bridge/compare/v0.3.6...HEAD
 [0.3.6]: https://github.com/jerus-org/link-bridge/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/jerus-org/link-bridge/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/jerus-org/link-bridge/compare/v0.3.3...v0.3.4
