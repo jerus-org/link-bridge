@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - deps: update rust crate serde_json to v1.0.157 [security](pr [#78])
+- deps: lock file maintenance(pr [#80])
 
 ## [0.3.6] - 2026-12-05
 
@@ -239,6 +240,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#76]: https://github.com/jerus-org/link-bridge/pull/76
 [#77]: https://github.com/jerus-org/link-bridge/pull/77
 [#78]: https://github.com/jerus-org/link-bridge/pull/78
+[#80]: https://github.com/jerus-org/link-bridge/pull/80
 [Unreleased]: https://github.com/jerus-org/link-bridge/compare/v0.3.6...HEAD
 [0.3.6]: https://github.com/jerus-org/link-bridge/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/jerus-org/link-bridge/compare/v0.3.4...v0.3.5
